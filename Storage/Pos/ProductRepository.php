@@ -61,6 +61,11 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             'updated_at' => (int) ($data['updated_at'] ?? $now),
         ];
 
+        // Slug — only set when the caller provides it.
+        if (array_key_exists('slug', $data)) {
+            $values['slug'] = (string) ($data['slug'] ?? '');
+        }
+
         // Catalog partition fields — only set when the caller provides them so
         // Ecommerce-only callers keep their existing rows untouched. The site
         // catalog (BookPress) filters by subsite_id, so crawler imports must
