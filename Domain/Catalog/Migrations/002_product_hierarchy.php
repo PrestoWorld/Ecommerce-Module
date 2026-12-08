@@ -75,7 +75,7 @@ return new class implements MigrationInterface {
         $schema->column('cover_image')->string(500)->nullable();
         $schema->column('cover_images')->type('text')->nullable(); // JSON array
         $schema->column('table_of_contents')->type('text')->nullable();
-        $schema->column('description')->type('longtext')->nullable();
+        $schema->column('description')->type('longText')->nullable();
         $schema->column('description_short')->type('text')->nullable();
         $schema->column('tags')->type('text')->nullable(); // JSON array
         $schema->column('categories')->type('text')->nullable(); // JSON array
@@ -85,7 +85,7 @@ return new class implements MigrationInterface {
         $schema->column('meta_description')->type('text')->nullable();
         $schema->column('meta_keywords')->string(500)->nullable();
         $schema->column('status')->string(32)->nullable(false)->defaultValue('draft'); // draft|active|archived
-        $schema->column('payload')->type('longtext')->nullable(); // flexible JSON
+        $schema->column('payload')->type('longText')->nullable(); // flexible JSON
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('published_at')->bigInteger()->nullable();
@@ -139,7 +139,7 @@ return new class implements MigrationInterface {
         $schema->column('cover_image')->string(500)->nullable();
         $schema->column('status')->string(32)->nullable(false)->defaultValue('active');
         $schema->column('is_default')->boolean()->nullable(false)->defaultValue(false);
-        $schema->column('payload')->type('longtext')->nullable(); // flexible JSON (regular/sale price, ...)
+        $schema->column('payload')->type('longText')->nullable(); // flexible JSON (regular/sale price, ...)
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->index(['business_id', 'external_id'])->unique();
