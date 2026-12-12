@@ -19,6 +19,33 @@ abstract class AbstractRepository
         return $this->prefix . $name;
     }
 
+    /** @var array<string, bool> */
+    private array $columnCache = [];
+
+    /**
+     * Whether a table has a column (schema introspection, cached per
+     * table+column on this instance). Lets repositories write newer
+     * columns (e.g. products.is_deleted) only on installs that ran the
+     * migration.
+     */
+    protected function hasColumn(string $table, string $column): bool
+    {
+        $key = $table . '.' . $column;
+        if (!array_key_exists($key, $this->columnCache)) {
+            $this->columnCache[$key] = false;
+            try {
+                $resolved = $this->db->table($table);
+                if ($resolved instanceof \Cycle\Database\Table) {
+                    $this->columnCache[$key] = $resolved->getSchema()->hasColumn($column);
+                }
+            } catch (\Throwable) {
+                $this->columnCache[$key] = false;
+            }
+        }
+
+        return $this->columnCache[$key];
+    }
+
     protected function encode(mixed $value): string
     {
         $json = json_encode($value, JSON_UNESCAPED_UNICODE);

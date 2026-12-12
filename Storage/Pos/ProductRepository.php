@@ -82,6 +82,14 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $values['subsite_id'] = $subsiteId !== '' ? $subsiteId : null;
         }
 
+        // Soft-delete flag — only when the caller sets it explicitly
+        // (e.g. a Nhanh extension marked the item) and the column exists.
+        // Absent preserves the stored value, so inventory/order syncs
+        // never revive or hide a product as a side effect.
+        if (array_key_exists('is_deleted', $data) && $this->hasColumn($this->table('products'), 'is_deleted')) {
+            $values['is_deleted'] = (bool) $data['is_deleted'];
+        }
+
         $existing = $this->db->select('id')->from($this->table('products'))
             ->where('business_id', $businessId)
             ->where('external_id', $externalId)
@@ -116,6 +124,18 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
         if (isset($filters['category']) && is_string($filters['category']) && $filters['category'] !== '') {
             $query->where('sku', 'LIKE', $filters['category'] . '%');
+        }
+
+        // Soft-deleted products stay stored for order history but are
+        // hidden from listings/search by default. Pass is_deleted
+        // explicitly (0/1), or ''/'all' to list everything. find() is
+        // intentionally not filtered so orders keep resolving them.
+        if ($this->hasColumn($this->table('products'), 'is_deleted')) {
+            if (!array_key_exists('is_deleted', $filters)) {
+                $query->where('is_deleted', 0);
+            } elseif ($filters['is_deleted'] !== '' && $filters['is_deleted'] !== 'all') {
+                $query->where('is_deleted', (bool) $filters['is_deleted'] ? 1 : 0);
+            }
         }
 
         return $query;
