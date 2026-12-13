@@ -59,8 +59,11 @@ final class OrderRepository extends AbstractRepository implements OrderRepositor
             'customer_mobile' => (string) ($data['customer_mobile'] ?? ''),
             'total_amount' => (int) ($data['total_amount'] ?? 0),
             'payload' => $this->encode($data['payload'] ?? $data),
-            'created_at' => (int) ($data['created_at'] ?? $now),
-            'updated_at' => (int) ($data['updated_at'] ?? $now),
+            // Callers that know the real order time (e.g. Nhanh info.createdAt)
+            // pass it explicitly; 0/missing falls back to now so synced
+            // orders are not stamped with the sync time by accident.
+            'created_at' => ($createdAt = (int) ($data['created_at'] ?? 0)) > 0 ? $createdAt : $now,
+            'updated_at' => ($updatedAt = (int) ($data['updated_at'] ?? 0)) > 0 ? $updatedAt : $now,
         ];
 
         // Catalog partition fields — only set when the caller provides them so

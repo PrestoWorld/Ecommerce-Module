@@ -63,6 +63,29 @@ class OrderRepositoryTest extends RepositoryTestCase
         $this->assertCount(1, $repo->search('biz1', [], 0, 100)['items']);
     }
 
+    public function test_save_preserves_explicit_created_at_on_insert_and_update(): void
+    {
+        $repo = $this->repo();
+        $repo->save('biz1', ['external_id' => 'E1', 'created_at' => 1793207541, 'updated_at' => 1795772888]);
+        $repo->save('biz1', ['external_id' => 'E1', 'status' => 'CONFIRMED', 'created_at' => 1793207541, 'updated_at' => 1796000000]);
+
+        $found = $repo->find('biz1', 'E1');
+
+        $this->assertSame(1793207541, (int) $found['created_at']);
+        $this->assertSame(1796000000, (int) $found['updated_at']);
+    }
+
+    public function test_save_treats_zero_created_at_as_now(): void
+    {
+        $before = time();
+        $saved = $this->repo()->save('biz1', ['external_id' => 'E1', 'created_at' => 0, 'updated_at' => 0]);
+        $after = time();
+
+        $this->assertGreaterThanOrEqual($before, (int) $saved['created_at']);
+        $this->assertLessThanOrEqual($after, (int) $saved['created_at']);
+        $this->assertGreaterThan(0, (int) $saved['updated_at']);
+    }
+
     public function test_find_returns_null_when_missing(): void
     {
         $this->assertNull($this->repo()->find('biz1', 'NOPE'));
