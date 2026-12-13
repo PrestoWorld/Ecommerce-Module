@@ -22,8 +22,8 @@ final class CartRepository extends AbstractRepository implements CartRepositoryI
         }
 
         $row = (array) $row;
-        $row['items'] = $this->decodeJson($row['items'] ?? '[]');
-        $row['metadata'] = $this->decodeJson($row['metadata'] ?? '{}');
+        $row['items'] = $this->decode($row['items'] ?? '[]');
+        $row['metadata'] = $this->decode($row['metadata'] ?? '{}');
 
         return $row;
     }
@@ -64,8 +64,8 @@ final class CartRepository extends AbstractRepository implements CartRepositoryI
             $values['id'] = $id;
         }
 
-        $values['items'] = $this->decodeJson($values['items']);
-        $values['metadata'] = $this->decodeJson($values['metadata']);
+        $values['items'] = $this->decode($values['items']);
+        $values['metadata'] = $this->decode($values['metadata']);
 
         return $values;
     }
