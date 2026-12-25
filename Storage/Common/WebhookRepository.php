@@ -11,10 +11,29 @@ final class WebhookRepository extends AbstractRepository implements WebhookRepos
 {
     public function storeEvent(string $event, string $businessId, array $payload): int
     {
+        $encoded = $this->encode($payload);
+        $fingerprint = hash('sha256', $event . "\0" . $businessId . "\0" . $encoded);
+
+        // Nhanh.vn retries the same event up to 3 times; dedupe by payload
+        // fingerprint within the last 24 hours so retries stay idempotent.
+        $existing = $this->db->select('id')->from($this->table('webhook_events'))
+            ->where('event', $event)
+            ->where('business_id', $businessId)
+            ->where('received_at', '>', time() - 86400)
+            ->run()->fetchAll();
+
+        foreach ($existing as $row) {
+            $row = (array) $row;
+            $stored = (string) ($row['payload'] ?? '');
+            if (hash('sha256', $event . "\0" . $businessId . "\0" . $stored) === $fingerprint) {
+                return (int) $row['id'];
+            }
+        }
+
         $result = $this->db->insert($this->table('webhook_events'))->values([
             'event' => $event,
             'business_id' => $businessId,
-            'payload' => $this->encode($payload),
+            'payload' => $encoded,
             'received_at' => time(),
             'processed_at' => null,
             'attempts' => 0,
@@ -48,15 +67,16 @@ final class WebhookRepository extends AbstractRepository implements WebhookRepos
         ], ['id' => $id])->run();
     }
 
-    public function enqueue(string $event, string $businessId, array $payload): int
+    public function enqueue(string $event, string $businessId, array $payload, string $targetUrl = ''): int
     {
         $result = $this->db->insert($this->table('webhook_outbox'))->values([
             'event' => $event,
             'business_id' => $businessId,
             'payload' => $this->encode($payload),
-            'status' => 'pending',
+            'target_url' => $targetUrl,
+            'status' => $targetUrl === '' ? 'failed' : 'pending',
             'attempts' => 0,
-            'last_error' => null,
+            'last_error' => $targetUrl === '' ? 'Missing target url' : null,
             'created_at' => time(),
         ])->run();
 
@@ -66,8 +86,10 @@ final class WebhookRepository extends AbstractRepository implements WebhookRepos
     public function dueOutbox(int $limit): array
     {
         return $this->db->select('*')->from($this->table('webhook_outbox'))
-            ->where('status', 'pending')
-            ->orWhere(fn ($q) => $q->where('status', 'failed')->where('attempts', '<', 3))
+            ->where('target_url', '!=', '')
+            ->where(fn ($q) => $q
+                ->where('status', 'pending')
+                ->orWhere(fn ($q2) => $q2->where('status', 'failed')->where('attempts', '<', 3)))
             ->orderBy('id', 'ASC')
             ->limit($limit)
             ->run()->fetchAll();

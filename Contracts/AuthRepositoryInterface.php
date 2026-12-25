@@ -15,4 +15,12 @@ interface AuthRepositoryInterface
     public function touchToken(string $appId, string $businessId, int $now): void;
 
     public function saveApplication(string $appId, string $secretKey, string $name): void;
+
+    /**
+     * Validate and consume a one-time access code for an app.
+     * Returns the code record (business_id/permissions/...) or null.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function consumeAccessCode(string $appId, string $accessCode): ?array;
 }

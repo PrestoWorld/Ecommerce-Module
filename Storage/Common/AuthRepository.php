@@ -92,4 +92,38 @@ final class AuthRepository extends AbstractRepository implements AuthRepositoryI
             'status' => 1,
         ], ['id' => $this->int($existing, 'id')])->run();
     }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    public function consumeAccessCode(string $appId, string $accessCode): ?array
+    {
+        // Nhanh v3 access codes are single-use and short-lived. When the
+        // backing table is not present (e.g. local/dev), fall back to a
+        // conservative deny to avoid minting tokens for arbitrary businesses.
+        try {
+            $row = $this->db->select('*')->from($this->table('oauth_access_codes'))
+                ->where('app_id', $appId)
+                ->where('code', $accessCode)
+                ->run()->fetch();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($row === false) {
+            return null;
+        }
+        $row = (array) $row;
+        $expiresAt = (int) ($row['expires_at'] ?? 0);
+        $usedAt = (int) ($row['used_at'] ?? 0);
+        if ($usedAt > 0 || ($expiresAt > 0 && $expiresAt < time())) {
+            return null;
+        }
+
+        $this->db->update($this->table('oauth_access_codes'), [
+            'used_at' => time(),
+        ], ['id' => $this->int($row, 'id')])->run();
+
+        return $row;
+    }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\Ecommerce\Services;
 
+use Symfony\Component\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Component\HttpClient\HttpClient;
 use Witals\Framework\Application;
 
@@ -28,15 +29,17 @@ final class NhanhClient implements NhanhClientInterface
         array $body = [],
         array $headers = [],
     ): array {
+        $timeout = (int) ($this->app->config('ecommerce.upstream.timeout', 30) ?: 30);
         $client = HttpClient::create([
             'base_uri' => $this->baseUrl($host),
-            'timeout' => 120,
+            'timeout' => max(1, $timeout),
             'headers' => $headers,
         ]);
 
         $maxRetries = 3;
         $attempt = 0;
         $lastException = null;
+        $baseUri = $this->baseUrl($host);
 
         while ($attempt < $maxRetries) {
             try {
@@ -49,10 +52,10 @@ final class NhanhClient implements NhanhClientInterface
                 $raw = $response->getContent(false);
                 $decoded = json_decode($raw, true);
 
-                // Retry on 5xx server errors
-                if ($status >= 500 && $attempt < $maxRetries - 1) {
+                $retryable = $status === 429 || $status >= 500;
+                if ($retryable && $attempt < $maxRetries - 1) {
                     $attempt++;
-                    sleep(pow(2, $attempt));
+                    $this->backoff($attempt, $response->getHeaders(false));
                     continue;
                 }
 
@@ -61,18 +64,18 @@ final class NhanhClient implements NhanhClientInterface
                     'body' => is_array($decoded) ? $decoded : [],
                     'raw' => $raw,
                 ];
-            } catch (\Throwable $e) {
+            } catch (TransportExceptionInterface $e) {
                 $lastException = $e;
                 $attempt++;
                 if ($attempt < $maxRetries) {
-                    sleep(pow(2, $attempt));
+                    $this->backoff($attempt);
                     continue;
                 }
                 throw $e;
             }
         }
 
-        throw $lastException ?? new \RuntimeException('Max retries exceeded');
+        throw $lastException ?? new \RuntimeException('Max retries exceeded for ' . $baseUri . $path);
     }
 
     /**
@@ -98,7 +101,7 @@ final class NhanhClient implements NhanhClientInterface
     }
 
     /**
-     * POST /v3.0/openapi/checkaccesstoken?appId=X&businessId=Y
+     * POST /v3.0/app/checkaccesstoken?appId=X&businessId=Y
      * Header: Authorization: <accessToken>, Content-Type: application/json
      * Body: {secretKey} (optional)
      */
@@ -106,7 +109,7 @@ final class NhanhClient implements NhanhClientInterface
     {
         $body = $secretKey !== '' ? ['secretKey' => $secretKey] : [];
 
-        return $this->post('pos', '/v3.0/openapi/checkaccesstoken', [
+        return $this->post('pos', '/v3.0/app/checkaccesstoken', [
             'appId' => $appId,
             'businessId' => $businessId,
         ], $body, [
@@ -134,5 +137,34 @@ final class NhanhClient implements NhanhClientInterface
             'Content-Type' => 'application/json',
             'Authorization' => $accessToken,
         ]);
+    }
+
+    /**
+     * Exponential backoff with jitter, honoring Retry-After when provided.
+     *
+     * @param array<string, list<string>> $headers
+     */
+    private function backoff(int $attempt, array $headers = []): void
+    {
+        $retryAfter = 0;
+        foreach ($headers['retry-after'] ?? [] as $value) {
+            if (is_numeric($value)) {
+                $retryAfter = max(0, (int) $value);
+                break;
+            }
+            $parsed = strtotime($value);
+            if ($parsed !== false) {
+                $retryAfter = max(0, $parsed - time());
+                break;
+            }
+        }
+
+        if ($retryAfter > 0) {
+            sleep(min(60, $retryAfter));
+            return;
+        }
+
+        $seconds = min(30, (int) pow(2, $attempt));
+        usleep(random_int(0, 250000) + $seconds * 1000000);
     }
 }

@@ -26,13 +26,19 @@ final class RateLimitRepository extends AbstractRepository implements RateLimitR
                     'count' => 1,
                     'locked_until' => 0,
                 ])->run();
-
                 return 1;
             } catch (Throwable) {
-                return $this->hit($key, $url, $windowStart);
+                $row = $this->db->select('*')->from($this->table('rate_limits'))
+                    ->where('bucket', $key)
+                    ->where('url', $url)
+                    ->run()->fetch();
+                if ($row === false) {
+                    return 1;
+                }
             }
         }
 
+        $row = (array) $row;
         $count = $this->int($row, 'count') + 1;
         if ($this->int($row, 'window_start') !== $windowStart) {
             $count = 1;
@@ -53,7 +59,7 @@ final class RateLimitRepository extends AbstractRepository implements RateLimitR
             ->where('url', $url)
             ->run()->fetch();
 
-        return $row === false ? 0 : $this->int($row, 'locked_until');
+        return $row === false ? 0 : $this->int((array) $row, 'locked_until');
     }
 
     public function lock(string $key, string $url, int $lockedUntil): void

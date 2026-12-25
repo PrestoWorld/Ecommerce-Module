@@ -12,7 +12,7 @@ interface WebhookRepositoryInterface
 
     public function markEventProcessed(int $id, ?string $error = null): void;
 
-    public function enqueue(string $event, string $businessId, array $payload): int;
+    public function enqueue(string $event, string $businessId, array $payload, string $targetUrl = ''): int;
 
     public function dueOutbox(int $limit): array;
 
