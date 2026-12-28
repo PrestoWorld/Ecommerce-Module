@@ -87,7 +87,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         // Absent preserves the stored value, so inventory/order syncs
         // never revive or hide a product as a side effect.
         if (array_key_exists('is_deleted', $data) && $this->hasColumn($this->table('products'), 'is_deleted')) {
-            $values['is_deleted'] = (bool) $data['is_deleted'];
+            $values['is_deleted'] = (int) ((bool) $data['is_deleted']);
         }
 
         $existing = $this->db->select('id')->from($this->table('products'))
