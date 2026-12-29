@@ -10,10 +10,11 @@ use PrestoWorld\Modules\Ecommerce\Domain\SharedKernel\Storage\AbstractRepository
 
 final class CartRepository extends AbstractRepository implements CartRepositoryInterface
 {
-    public function find(string $businessId, string $customerId): ?array
+    public function find(string $businessId, string $subsiteId, string $customerId): ?array
     {
         $row = $this->db->select('*')->from($this->table('carts'))
             ->where('business_id', $businessId)
+            ->where('subsite_id', $subsiteId)
             ->where('customer_external_id', $customerId)
             ->run()->fetch();
 
@@ -31,6 +32,7 @@ final class CartRepository extends AbstractRepository implements CartRepositoryI
     public function save(string $businessId, array $data): array
     {
         $customerId = (string) ($data['customer_external_id'] ?? $data['customerId'] ?? '');
+        $subsiteId  = (string) ($data['subsite_id'] ?? '');
         if ($customerId === '') {
             throw new \InvalidArgumentException('customer_external_id is required');
         }
@@ -40,16 +42,18 @@ final class CartRepository extends AbstractRepository implements CartRepositoryI
         $itemsJson = json_encode($items, JSON_UNESCAPED_UNICODE);
 
         $values = [
-            'business_id' => $businessId,
+            'business_id'          => $businessId,
+            'subsite_id'           => $subsiteId,
             'customer_external_id' => $customerId,
-            'items' => $itemsJson,
-            'metadata' => json_encode($data['metadata'] ?? []),
-            'updated_at' => $now,
-            'expires_at' => $data['expires_at'] ?? ($now + 86400 * 30), // 30 days
+            'items'                => $itemsJson,
+            'metadata'             => json_encode($data['metadata'] ?? []),
+            'updated_at'           => $now,
+            'expires_at'           => $data['expires_at'] ?? ($now + 86400 * 30), // 30 days
         ];
 
         $existing = $this->db->select('id')->from($this->table('carts'))
             ->where('business_id', $businessId)
+            ->where('subsite_id', $subsiteId)
             ->where('customer_external_id', $customerId)
             ->run()->fetch();
 
@@ -70,9 +74,9 @@ final class CartRepository extends AbstractRepository implements CartRepositoryI
         return $values;
     }
 
-    public function addItem(string $businessId, string $customerId, array $itemData): array
+    public function addItem(string $businessId, string $subsiteId, string $customerId, array $itemData): array
     {
-        $cart = $this->find($businessId, $customerId);
+        $cart = $this->find($businessId, $subsiteId, $customerId);
         if (!$cart) {
             $cart = ['items' => [], 'metadata' => []];
         }
@@ -94,12 +98,12 @@ final class CartRepository extends AbstractRepository implements CartRepositoryI
             $items[] = $itemData;
         }
 
-        return $this->save($businessId, ['customer_external_id' => $customerId, 'items' => $items, 'metadata' => $cart['metadata']]);
+        return $this->save($businessId, ['customer_external_id' => $customerId, 'subsite_id' => $subsiteId, 'items' => $items, 'metadata' => $cart['metadata']]);
     }
 
-    public function updateItem(string $businessId, string $customerId, string $itemKey, array $itemData): array
+    public function updateItem(string $businessId, string $subsiteId, string $customerId, string $itemKey, array $itemData): array
     {
-        $cart = $this->find($businessId, $customerId);
+        $cart = $this->find($businessId, $subsiteId, $customerId);
         if (!$cart) {
             throw new \InvalidArgumentException('Cart not found');
         }
@@ -113,25 +117,26 @@ final class CartRepository extends AbstractRepository implements CartRepositoryI
             }
         }
 
-        return $this->save($businessId, ['customer_external_id' => $customerId, 'items' => $items, 'metadata' => $cart['metadata']]);
+        return $this->save($businessId, ['customer_external_id' => $customerId, 'subsite_id' => $subsiteId, 'items' => $items, 'metadata' => $cart['metadata']]);
     }
 
-    public function removeItem(string $businessId, string $customerId, string $itemKey): array
+    public function removeItem(string $businessId, string $subsiteId, string $customerId, string $itemKey): array
     {
-        $cart = $this->find($businessId, $customerId);
+        $cart = $this->find($businessId, $subsiteId, $customerId);
         if (!$cart) {
             throw new \InvalidArgumentException('Cart not found');
         }
 
         $items = array_filter($cart['items'] ?? [], fn ($item) => $item['item_key'] !== $itemKey);
 
-        return $this->save($businessId, ['customer_external_id' => $customerId, 'items' => array_values($items), 'metadata' => $cart['metadata']]);
+        return $this->save($businessId, ['customer_external_id' => $customerId, 'subsite_id' => $subsiteId, 'items' => array_values($items), 'metadata' => $cart['metadata']]);
     }
 
-    public function clear(string $businessId, string $customerId): bool
+    public function clear(string $businessId, string $subsiteId, string $customerId): bool
     {
         $result = $this->db->delete($this->table('carts'))
             ->where('business_id', $businessId)
+            ->where('subsite_id', $subsiteId)
             ->where('customer_external_id', $customerId)
             ->run();
 

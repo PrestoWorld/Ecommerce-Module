@@ -25,17 +25,17 @@ interface OrderRepositoryInterface
 
 interface CartRepositoryInterface
 {
-    public function find(string $businessId, string $customerId): ?array;
+    public function find(string $businessId, string $subsiteId, string $customerId): ?array;
 
     public function save(string $businessId, array $data): array;
 
-    public function addItem(string $businessId, string $customerId, array $itemData): array;
+    public function addItem(string $businessId, string $subsiteId, string $customerId, array $itemData): array;
 
-    public function updateItem(string $businessId, string $customerId, string $itemKey, array $itemData): array;
+    public function updateItem(string $businessId, string $subsiteId, string $customerId, string $itemKey, array $itemData): array;
 
-    public function removeItem(string $businessId, string $customerId, string $itemKey): array;
+    public function removeItem(string $businessId, string $subsiteId, string $customerId, string $itemKey): array;
 
-    public function clear(string $businessId, string $customerId): bool;
+    public function clear(string $businessId, string $subsiteId, string $customerId): bool;
 }
 
 interface QuoteRepositoryInterface

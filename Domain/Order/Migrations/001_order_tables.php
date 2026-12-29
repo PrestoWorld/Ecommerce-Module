@@ -77,6 +77,7 @@ return new class implements MigrationInterface {
         $table = $this->table($db, $prefix, 'carts');
         $table->primary('id');
         $table->column('business_id')->string(64);
+        $table->column('subsite_id')->string(128)->nullable();
         $table->column('customer_external_id')->string(64);
         $table->column('items')->text(); // JSON array
         $table->column('metadata')->text()->nullable(); // JSON
@@ -84,8 +85,9 @@ return new class implements MigrationInterface {
         $table->column('updated_at')->bigInteger()->defaultValue(0);
         $table->column('expires_at')->bigInteger()->nullable();
 
-        $table->index(['business_id', 'customer_external_id'])->unique();
+        $table->index(['business_id', 'subsite_id', 'customer_external_id'])->unique();
         $table->index(['expires_at']);
+        $table->index(['subsite_id']);
         $table->save();
     }
 
